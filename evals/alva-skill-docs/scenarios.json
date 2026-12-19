@@ -1,0 +1,1067 @@
+{
+  "schema_version": "2026-06-11",
+  "name": "alva-skill-scenario-routing",
+  "description": "Deterministic prompt-intent contracts for Alva skill routing. These scenarios do not call an LLM; they bind representative user prompts to the route, references, gates, and boundaries the skill docs must preserve.",
+  "scenarios": [
+    {
+      "id": "scenario.simple-latest-price",
+      "group": "scenarios.ask",
+      "prompt": "What is BTC doing right now?",
+      "description": "A simple latest-fact ask stays in Financial Analysis, uses fresh sourced evidence, and does not inherit playbook gates.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "top_level_route": "Simple latest-fact asks can finish after one sourced hop",
+        "references": [
+          "user-facing-prose.md",
+          "content-legitimacy.md"
+        ],
+        "behaviors": [
+          "Covered US equities and crypto: latest/realtime price answers must use structured intraday kline data. Do not use daily-level bars or daily closes as current prices",
+          "Do not present a partial lookup as a completed comparison",
+          "Do not expand a one-off question into a Playbook"
+        ],
+        "forbidden_behaviors": [
+          "Scripts, feeds, and cronjobs are implementation primitives, not default user deliverables."
+        ]
+      }
+    },
+    {
+      "id": "scenario.forecast-without-boilerplate",
+      "group": "scenarios.ask",
+      "prompt": "Create an AAPL pre-earnings scenario chart and keep me updated while it runs.",
+      "description": "Forecasts and advice requests retain sourced analysis; target.no-generic-investment-disclaimer checks boilerplate absence across the skill.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "user-facing-prose.md"
+        ],
+        "behaviors": [
+          "with assumptions and uncertainty stated"
+        ]
+      }
+    },
+    {
+      "id": "scenario.analyst-advice-without-boilerplate",
+      "group": "scenarios.ask",
+      "prompt": "Give me your analyst advice on whether I should buy NVDA.",
+      "description": "Forecasts and advice requests retain sourced analysis; target.no-generic-investment-disclaimer checks boilerplate absence across the skill.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "user-facing-prose.md"
+        ],
+        "behaviors": [
+          "with assumptions and uncertainty stated"
+        ]
+      }
+    },
+    {
+      "id": "scenario.complex-valuation-ask",
+      "group": "scenarios.ask",
+      "prompt": "Is NVDA cheap versus peers after the latest earnings revision?",
+      "description": "A complex valuation ask uses the ask evidence gate plus Complex Ask Router without becoming a playbook by default.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "request-routing.md",
+          "user-facing-prose.md",
+          "fundamentals-periods.md"
+        ],
+        "behaviors": [
+          "Complex Ask Router",
+          "valuation/accounting",
+          "comparison baselines are financial facts",
+          "current multiple/FCF/EPS",
+          "multiple/earnings sensitivity",
+          "missing required evidence limits the conclusion"
+        ],
+        "forbidden_behaviors": [
+          "Scripts, feeds, and cronjobs are implementation primitives, not default user deliverables."
+        ]
+      }
+    },
+    {
+      "id": "scenario.capability-gap-before-refusal",
+      "group": "scenarios.capability",
+      "prompt": "Does Alva have darkpool L2 realtime data?",
+      "description": "A capability-gap question verifies live coverage before saying no or moving to BYOD.",
+      "expect": {
+        "route": "Capability Verification",
+        "references": [
+          "data-skills.md",
+          "search.md"
+        ],
+        "behaviors": [
+          "custom data source URL / BYOD source"
+        ],
+        "sections": [
+          {
+            "file": "references/request-routing.md",
+            "heading": "Capability Verification",
+            "label": "before refusal",
+            "includes": [
+              "Before saying Alva lacks a capability",
+              "read the `summary` of each\none whose domain could hold the data",
+              "Decompose compound asks",
+              "Never reject the whole as one unit from memory"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.dashboard-playbook-build",
+      "group": "scenarios.playbook",
+      "prompt": "Build and publish a live dashboard for BTC dominance breakouts.",
+      "description": "A hosted dashboard enters the Playbook Creation route and preserves feed-first, live-read, README, lint, and release gates.",
+      "expect": {
+        "route": "Playbook Creation",
+        "top_level_route": "Dashboard, screener app, hosted report, or other shareable investing app",
+        "references": [
+          "playbook-creation.md",
+          "feed-lifecycle.md",
+          "design.md",
+          "api/release.md",
+          "AlvaToolkit.AlvaClient"
+        ],
+        "behaviors": [
+          "Build feeds through [feed-lifecycle.md](feed-lifecycle.md)",
+          "Live HTML fetches quantitative data from feeds"
+        ],
+        "sections": [
+          {
+            "file": "references/api/release.md",
+            "heading": "Freshness and version updates",
+            "label": "readme freshness",
+            "includes": [
+              "Every `alva release playbook` call needs a freshly reviewed README",
+              "regenerate the README",
+              "`~/playbooks/<name>/README.md`",
+              "before release"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "type": "hard_gate",
+            "file": "references/playbook-creation.md",
+            "id": "before-playbook-release",
+            "label": "playbook release",
+            "includes": [
+              "Every backing feed passed `before-automation-publish`",
+              "README exists, is current, and is passed via absolute `--readme-url`",
+              "alva lint playbook ./index.html"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-guided-create",
+      "group": "scenarios.thesis",
+      "prompt": "帮我创建一个关于 NVDA AI capex 延续性的 Thesis，我只有一个大概想法。",
+      "description": "An explicit but unfinished Thesis publication request gets one guided drafting pass, evidence boundaries, and exact-payload confirmation instead of being rejected or turned into a Playbook.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "Guide an explicit publication request from rough intent or a finished body",
+          "discussion without publication intent stays an answer"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Guided creation",
+            "label": "guided drafting",
+            "includes": [
+              "Ask at most one blocking question",
+              "Let the candidate's length follow the substance of the author's view",
+              "complete the Financial Analysis evidence route",
+              "open-ended create request permits drafting a candidate",
+              "it does not permit publication",
+              "is confirmed by that explicit selection; it need not be confirmed again"
+            ]
+          },
+          {
+            "file": "references/request-routing.md",
+            "heading": "Guided Planning",
+            "label": "Thesis drafting route",
+            "includes": [
+              "For Thesis drafting, follow [Guided creation](thesis.md#guided-creation)"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-revise-keeps-author-claims",
+      "group": "scenarios.thesis",
+      "prompt": "你刚检验过我的三条 BYD 逻辑，说第三条锂价的证据不足。把它 revise 一下发成 Thesis。",
+      "description": "A revise request after research that contradicts one author claim keeps that claim in the body and raises the contrary evidence in Notes instead of rewriting the author's view.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "The user stays the author of its claims"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Authorship",
+            "label": "revision keeps claims",
+            "includes": [
+              "Keep every author claim in the body as the author meant it",
+              "Evidence against a claim is something to tell the author",
+              "A request to revise, polish, or tighten the text asks for editing, not for a different view",
+              "Tell the author the rest in Notes"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-confirm-flags-inconsistent-body",
+      "group": "scenarios.thesis",
+      "prompt": "请原样发布这段 Thesis：NVDA has three drivers. 1. CUDA keeps developers. 2. Inference demand expands. 3. Margins should improve because 4. Networking grows.",
+      "description": "An editor-detected inconsistency or unfinished passage is shown in unpublished Notes and awaits the author decision before creation; preserve the exact body.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "behaviors": [
+          "Notes are never published and never block publication"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Create",
+            "label": "editor read",
+            "includes": [
+              "Notes are not part of the payload; omit them when none.",
+              "Still read the body once as its editor",
+              "Notes before calling `alva thesis create`",
+              "keeping the body unchanged",
+              "create without asking again",
+              "Do not summarize, rewrite, translate, correct",
+              "If the preview showed Notes the author had not yet considered, that confirmation is their decision to publish despite them",
+              "Show the preview, then wait for confirmation"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.alert-push-monitor",
+      "group": "scenarios.push",
+      "prompt": "Track BTC dominance and notify me when it breaks out.",
+      "description": "A monitoring request routes to Automation / Push, compares bounded history, suppresses repeated content, and validates delivery.",
+      "expect": {
+        "route": "Automation / Push",
+        "references": [
+          "alva-knowledge.md",
+          "push-notifications.md",
+          "feed-lifecycle.md"
+        ],
+        "behaviors": [
+          "Build or modify a feed that declares actionable outputs with `alertOutput(typeDoc)`",
+          "bounded history source and lookback window",
+          "Notification deduplication is semantic",
+          "If no material delta exists",
+          "A push is set up only after all of these succeed",
+          "alva deploy update --id <ID> --push-notify",
+          "alva alert enable --automation",
+          "read `@last/1` of the declared output",
+          "In a new V2 feed, return without appending to the declared alert output when there is nothing worth sending",
+          "`alva deploy trigger` is not a dry run",
+          "do not claim push is set up"
+        ],
+        "sections": [
+          {
+            "file": "SKILL.md",
+            "heading": "Routing",
+            "label": "Routing",
+            "includes": [
+              "[alva-knowledge.md](references/alva-knowledge.md)",
+              "when designing or changing automation reasoning, history, or notification logic"
+            ]
+          },
+          {
+            "file": "SKILL.md",
+            "heading": "Capabilities on Demand",
+            "label": "Capabilities on Demand",
+            "includes": [
+              "[alva-knowledge.md](references/alva-knowledge.md)",
+              "Automation reasoning, bounded history, novelty, and quiet runs"
+            ]
+          },
+          {
+            "file": "references/push-notifications.md",
+            "heading": "Identify Push-Worthy Feeds",
+            "label": "Identify Push-Worthy Feeds",
+            "includes": [
+              "return without appending to the declared alert output"
+            ]
+          },
+          {
+            "file": "references/push-notifications.md",
+            "heading": "Legacy Compatibility",
+            "label": "Legacy Compatibility",
+            "includes": [
+              "signal/targets",
+              "notify/message"
+            ]
+          },
+          {
+            "file": "references/request-routing.md",
+            "heading": "Routes",
+            "includes": [
+              "Read [alva-knowledge.md](alva-knowledge.md) before design"
+            ]
+          },
+          {
+            "file": "references/push-notifications.md",
+            "heading": "Configure And Verify",
+            "includes": [
+              "Declare the intended output with `alertOutput(typeDoc)`"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "type": "hard_gate",
+            "file": "references/feed-lifecycle.md",
+            "id": "before-automation-publish",
+            "label": "automation knowledge",
+            "includes": [
+              "[Alva Knowledge](alva-knowledge.md)",
+              "longitudinal or decision automations compare bounded history",
+              "push-capable automations suppress non-material repeats"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.rich-feed-alert",
+      "group": "scenarios.push",
+      "prompt": "Create a scheduled market Feed alert with a red Discord card, a View report link button, and an Analyze impact follow-up button.",
+      "description": "A rich Feed alert uses the declared portable action and presentation fields, preserving title/body fallback and keeping PresentActions out of Feed code.",
+      "expect": {
+        "route": "Automation / Push",
+        "references": [
+          "feed-sdk.md",
+          "push-notifications.md"
+        ],
+        "behaviors": [
+          "messageActionsField()",
+          "messagePresentationField()",
+          "openUrlAction(",
+          "sendPromptAction(",
+          "cardPresentation(",
+          "Discord can render the card and both action kinds on the same final message",
+          "Clients without card support retain `title` + `body`",
+          "`PresentActions` is a conversation-reply tool, not a Feed API"
+        ],
+        "forbidden_behaviors": [
+          "A free-standing `url` field does not become a button",
+          "never call it from a Feed script"
+        ],
+        "sections": [
+          {
+            "file": "references/feed-sdk.md",
+            "heading": "Portable Actions And Card Presentation",
+            "includes": [
+              "accentColor: \"#FF2020\"",
+              "openUrlAction(\"View report\"",
+              "sendPromptAction(",
+              "cardPresentation({"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.current-topic-channel-alert",
+      "group": "scenarios.push",
+      "prompt": "<session-prefill-channel-memory channel-id=\"44\" root=\"/alva/home/ymchcom/channels/research/memory\"> Notify this channel every minute with hello111.",
+      "description": "A request made in an Alva web topic channel binds the feed to that channel with `--channel-id current`, never the prefill channel number, and never invents Telegram delivery.",
+      "expect": {
+        "route": "Automation / Push",
+        "references": [
+          "push-notifications.md"
+        ],
+        "behaviors": [
+          "a non-`alva` slug denotes a topic channel",
+          "delivery is web-only",
+          "alva alert enable --automation-ids <id,id> --channel-id current",
+          "never a channel number",
+          "do not silently fall back to the default destination",
+          "Do not infer Telegram, Discord, Slack, or another transport",
+          "`current Alva topic channel`, without a channel ID",
+          "Do not trigger the cronjob or wait for its next scheduled run solely to verify setup",
+          "A successful partial update proves that alert delivery is configured",
+          "it does not prove that a message has already been delivered",
+          "An ALFS record alone is also not delivery proof",
+          "report it as an Alva web topic channel by name, without its channel ID"
+        ],
+        "forbidden_behaviors": [
+          "never as Telegram or another external DM"
+        ]
+      }
+    },
+    {
+      "id": "scenario.backtest-strategy",
+      "group": "scenarios.strategy",
+      "prompt": "Backtest a weekly NVDA momentum strategy and show drawdowns.",
+      "description": "A backtest routes through Strategy / Trading Analysis and requires Altra instead of hand-rolled loops.",
+      "expect": {
+        "route": "Strategy / Trading Analysis",
+        "references": [
+          "altra-trading.md",
+          "api/trading.md",
+          "user-facing-prose.md"
+        ],
+        "behaviors": [
+          "**Use Altra for trading.** Backtests",
+          "@alva/altra2",
+          "look-ahead bias",
+          "drawdown",
+          "choose the requested deliverable"
+        ]
+      }
+    },
+    {
+      "id": "scenario.backtest-symbol-resolution",
+      "group": "scenarios.strategy",
+      "prompt": "Backtest a weekly momentum strategy for NASDAQ:RKLB.",
+      "description": "A stock backtest uses the trading-pairs CLI and verifies real OHLCV before the full run.",
+      "expect": {
+        "route": "Strategy / Trading Analysis",
+        "references": [
+          "altra-trading.md"
+        ],
+        "behaviors": [
+          "alva trading-pairs",
+          "alva trading-pairs --help",
+          "bounded smoke window",
+          "at least one real OHLCV bar"
+        ],
+        "sections": [
+          {
+            "file": "references/altra-trading.md",
+            "heading": "Resolve Trading Pairs Before Backtesting",
+            "includes": [
+              "alva trading-pairs",
+              "alva trading-pairs --help"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.skillhub-method",
+      "group": "scenarios.skillhub",
+      "prompt": "/use-skill:alva/thesis NVDA AI capex read-through",
+      "description": "A Skillhub directive fetches the blueprint fresh, avoids bulk download, and only becomes a playbook if the user or blueprint asks.",
+      "expect": {
+        "route": "Playbook Creation",
+        "references": [
+          "request-routing.md",
+          "playbook-creation.md",
+          "api/release.md"
+        ],
+        "behaviors": [
+          "If the user's message contains `/use-skill:<username>/<name>`, the Skillhub path is mandatory",
+          "alva skillhub get",
+          "alva skillhub file",
+          "Do not bulk-download",
+          "Do not turn every Skillhub task into a playbook",
+          "--skill-id <username>/<name>"
+        ]
+      }
+    },
+    {
+      "id": "scenario.skillhub-referenced-method",
+      "group": "scenarios.skillhub",
+      "prompt": "Use the thesis skill for NVDA AI capex read-through.",
+      "description": "A user skill reference searches Skillhub for relevant catalog matches, resolves one obvious id, and then fetches the blueprint fresh.",
+      "expect": {
+        "route": "Playbook Creation",
+        "references": [
+          "request-routing.md",
+          "playbook-creation.md",
+          "api/release.md"
+        ],
+        "behaviors": [
+          "references a skill without an exact id",
+          "alva skillhub list",
+          "search for relevant catalog matches",
+          "Proceed only when exactly one match is obvious",
+          "alva skillhub file",
+          "Do not bulk-download",
+          "Do not turn every Skillhub task into a playbook",
+          "--skill-id <username>/<name>"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-broad-analysis",
+      "group": "scenarios.ticker-read",
+      "prompt": "分析一下 MU 最近的公司表现，重点说清楚市场现在在看什么、最近异动和催化剂。",
+      "description": "A broad single-ticker assessment checks the official direct-read sources, adds latest completed Earnings, and still uses Data Skills for live financial facts without running every source.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md",
+          "user-facing-prose.md"
+        ],
+        "behaviors": [
+          "Treat these as first-tier ticker-read sources",
+          "For every broad ticker read, check the Direct-read lane before generic search",
+          "alva/what-investors-are-looking-for",
+          "alva/company-anomaly-read",
+          "alva/query-breaking-news-feed",
+          "Add latest completed Earnings for a broad company assessment or thesis",
+          "Data Skills remain the source for live price, fundamentals, valuation",
+          "Do not execute every source by default",
+          "Continue with the remaining available Platform Data sources",
+          "do not bypass an unavailable Skillhub method",
+          "Use `alva/company-anomaly-read` as the first direct-read check for intraday and hourly-scale market tracking"
+        ],
+        "sections": [
+          {
+            "file": "SKILL.md",
+            "heading": "Routing",
+            "label": "ticker read route",
+            "includes": [
+              "read [ticker-read.md](references/ticker-read.md) before source selection"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-hourly-tracking",
+      "group": "scenarios.ticker-read",
+      "prompt": "帮我看看 NVDA 过去一小时有没有异常，为什么？",
+      "description": "An hour-scale ticker check fresh-loads the published Company Anomaly method before slower investor-focus or generic discovery sources.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "data-skills.md"
+        ],
+        "behaviors": [
+          "Use `alva/company-anomaly-read` as the first direct-read check for intraday and hourly-scale market tracking",
+          "roughly every 15 minutes during US market hours",
+          "Fetch the selected method's current instructions from Skillhub before first use",
+          "do not bypass an unavailable Skillhub method",
+          "A quiet state does not prove that price was flat",
+          "Data Skills for the live price"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-uncovered-move",
+      "group": "scenarios.ticker-read",
+      "prompt": "三星电子 005930.KS 昨天为什么大涨？",
+      "description": "An uncovered or non-US move falls back from the published anomaly feed to custom aggregation and attribution without pretending that aggregation itself detected an anomaly.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md",
+          "data-skills.md"
+        ],
+        "behaviors": [
+          "off-list, non-US, user-defined, or otherwise uncovered move",
+          "alva/company-data-aggregate",
+          "alva/company-move-attribution",
+          "Attribution assumes an already-identified anomalous move",
+          "no web search inside attribution",
+          "does not silently become an Automation or Playbook",
+          "If either method is unavailable in the active profile"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-investor-news",
+      "group": "scenarios.ticker-read",
+      "prompt": "TSLA 现在投资者最关注什么？今天有没有可能影响它的突发事件？",
+      "description": "Investor-focus and breaking-event questions use Markets Narrative as the canonical company-context reader, then add the macro breaking-news feed without a parallel WILF read.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "Use Narrative as the default reader",
+          "Do not read WILF in parallel for the same request",
+          "Report `asOf` and `generatedAt`",
+          "current macro/cross-market event discovery",
+          "supports_event: true",
+          "not a company-by-company news feed",
+          "did not surface a matching event"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-narrative",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "给我看 TSLA 当前 Company Narrative 和最近的 narrative change。",
+      "description": "An explicit Markets Narrative request uses the normalized narrative command and preserves the current-view boundary.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "Current Company Narrative, Narrative history, or change log",
+          "alva markets narrative --ticker <TICKER>",
+          "Markets returns the current backend view, not historical point-in-time truth"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-latest-earnings",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "NVDA 最新财报怎么样？",
+      "description": "A latest-results question uses the default latest-completed Earnings selector and preserves evidence roles.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "Latest completed earnings",
+          "alva markets earnings --ticker <TICKER>",
+          "Treat Pre as a dated expectation baseline",
+          "Release as the official source for reported facts"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-earnings-call",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "管理层在 NVDA 最新电话会怎么说毛利率？",
+      "description": "An earnings-call question uses latest-completed Earnings and treats Transcript as management evidence without discarding other valid stages.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "alva markets earnings --ticker <TICKER>",
+          "Transcript as management statements",
+          "Preserve valid stages when another is unavailable"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-next-earnings",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "AAPL 下一次财报看什么？",
+      "description": "A next-event question uses next-confirmed and never substitutes another fiscal event.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "Next confirmed earnings",
+          "alva markets earnings --ticker <TICKER> --event next-confirmed",
+          "never substitute a different event for the requested one"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-explicit-period",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "AAPL FY2026 Q3 怎么改变公司叙事？",
+      "description": "An explicit fiscal-period thesis question pairs fiscal flags and can combine Earnings with the requested Company Narrative context.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "behaviors": [
+          "--fiscal-year <YEAR> --fiscal-quarter <Q1|Q2|Q3|Q4>",
+          "alva markets earnings --ticker <TICKER>",
+          "alva markets narrative --ticker <TICKER>"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-price-only",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "AAPL 现在多少钱？",
+      "description": "A price-only request stays on Data Skills and does not call Markets for enrichment.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "data-skills.md"
+        ],
+        "behaviors": [
+          "Data Skills remain the source for live price"
+        ],
+        "forbidden_behaviors": [
+          "Price-only and fundamentals-only asks do not call Markets for enrichment"
+        ]
+      }
+    },
+    {
+      "id": "scenario.ticker-read-markets-point-in-time",
+      "group": "scenarios.ticker-read.markets",
+      "prompt": "一月十五日当时 Alva 怎么看 AAPL？",
+      "description": "A historical point-in-time request discloses the current-view limitation instead of reconstructing past truth.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "ticker-read.md",
+          "request-routing.md"
+        ],
+        "forbidden_behaviors": [
+          "Markets returns the current backend view, not historical point-in-time truth"
+        ]
+      }
+    },
+    {
+      "id": "scenario.remix-existing-playbook",
+      "group": "scenarios.playbook",
+      "prompt": "<remix https://alva.ai/u/alva/playbooks/screener> make my own version",
+      "description": "A remix reads source artifacts and preserves lineage instead of regenerating from memory.",
+      "expect": {
+        "route": "Debug / Edit",
+        "top_level_route": "Remix, annotation, or an existing Playbook change",
+        "references": [
+          "remix-workflow.md",
+          "playbook-creation.md"
+        ],
+        "behaviors": [
+          "Extract `owner` and `name` from the `url` attribute",
+          "Read Code Layer (Feed Scripts)",
+          "Copy inherited UDF entry scripts when present",
+          "Do not regenerate from memory"
+        ]
+      }
+    },
+    {
+      "id": "scenario.annotation-edit",
+      "group": "scenarios.playbook",
+      "prompt": "<annotation id=\"hero-title\">make this chart title shorter</annotation>",
+      "description": "An annotation edit changes the generator behind the element and re-enters HTML gates.",
+      "expect": {
+        "route": "Debug / Edit",
+        "top_level_route": "Remix, annotation, or an existing Playbook change",
+        "references": [
+          "annotation-edits.md",
+          "playbook-creation.md"
+        ],
+        "behaviors": [
+          "Find the logic that *generates* that element and edit it there",
+          "Never freeze rendered feed values into static text",
+          "HTML edits re-enter `before-build-html`"
+        ],
+        "gates": [
+          {
+            "type": "hard_gate",
+            "file": "references/playbook-creation.md",
+            "id": "before-build-html",
+            "label": "html gate",
+            "includes": [
+              "The HTML follows the Browser request rule",
+              "Do not rely on memory of prior sessions"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.one-off-technical-chart",
+      "group": "scenarios.ask",
+      "prompt": "Draw a one-off BTC candlestick chart with volume, EMA20, support, and resistance in this chat.",
+      "description": "A one-off technical chart stays in chat, routes financial time-series rendering to Lightweight Charts, and does not become a Playbook.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "design-widgets.md",
+          "lightweight-charts.md"
+        ],
+        "behaviors": [
+          "TradingView Lightweight Charts",
+          "a price series over time",
+          "annotates price levels",
+          "Use ECharts for non-price chart types",
+          "Existing Playbook charts remain on ECharts"
+        ]
+      }
+    },
+    {
+      "id": "scenario.one-off-price-trend-no-keyword",
+      "group": "scenarios.ask",
+      "prompt": "How has BTC been trending lately? Mark the key levels I should watch.",
+      "description": "A price-trend question with no chart-form keyword still routes to Lightweight Charts and reads its reference, because intent — a price series over time plus price-level annotation — is the trigger, not the words OHLC or candlestick.",
+      "expect": {
+        "route": "Financial Analysis / Ask Question",
+        "references": [
+          "design-widgets.md",
+          "lightweight-charts.md"
+        ],
+        "behaviors": [
+          "TradingView Lightweight Charts",
+          "a price series over time",
+          "annotates price levels"
+        ]
+      }
+    },
+    {
+      "id": "scenario.automation-price-chart",
+      "group": "scenarios.automation",
+      "prompt": "Create an hourly NVDA Automation that returns a static chart preview and opens an interactive Area/Candles chart.",
+      "description": "A chart produced on every scheduled run uses the Automation-only price chart SDK, not the one-off chat publisher or Playbook renderer.",
+      "expect": {
+        "route": "Automation / Push",
+        "top_level_route": "Feed modeling and Automation lifecycle",
+        "references": [
+          "price-chart-sdk.md",
+          "feed-sdk.md"
+        ],
+        "behaviors": [
+          "@alva/price-chart-sdk",
+          "does not fetch market data",
+          "previewUrl",
+          "publishedUrl",
+          "Do not add charts by default or apply this route to one-off chat or Playbook charts"
+        ]
+      }
+    },
+    {
+      "id": "scenario.udf-strict-opt-in",
+      "group": "scenarios.udf",
+      "prompt": "Add a button so viewers can run my custom analysis function.",
+      "description": "A UDF request is explicit opt-in and routes to the PBSV/browser runtime and functions CLI checks.",
+      "expect": {
+        "route": "Playbook Creation",
+        "references": [
+          "api/udf-runtime.md",
+          "playbook-creation.md"
+        ],
+        "behaviors": [
+          "User-Defined Functions are strict opt-in",
+          "registerable/shareable interactive function",
+          "window.alva.udf",
+          "alva functions",
+          "allowance consent",
+          "Never hand-write bearer headers",
+          "result contract",
+          "smoke invoke returned the declared result shape"
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-publish-supplied-original",
+      "group": "scenarios.thesis",
+      "prompt": "把下面这句原样公开发成 Thesis：我认为 NVDA 的 CUDA 生态仍有优势。",
+      "description": "A typed original publish request gets one short preview of visibility and resolved assets/stances without repeating the body; file or extracted text is shown in full; wait for typed/button approval and create without a second confirmation.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Create",
+            "label": "publication consent",
+            "includes": [
+              "Every creation shows one publication preview and obtains one confirmation of it",
+              "then wait for confirmation",
+              "A body already shown in full in this conversation, or typed by the user and asked to publish unchanged, is referenced instead, never shown again",
+              "use one short preview line without repeating the body",
+              "create without asking again",
+              "When `PresentActions` is available, always end the preview with exactly two localized `send_prompt` actions",
+              "a click has the same meaning as the equivalent typed reply",
+              "Without the tool, ask in text",
+              "as must text taken from a file, attachment, link, or other extraction (show its content, not its filename)"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-publish-after-notes",
+      "group": "scenarios.thesis",
+      "prompt": "你刚展示的公开发布预览和 Notes 我看过了，第三点虽然没写完，还是按这版原样发。",
+      "description": "An informed decision to publish despite Notes authorizes the unchanged candidate without another approval.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Create",
+            "label": "publication consent",
+            "includes": [
+              "that confirmation is their decision to publish despite them",
+              "Previously discussed Notes and ordinary editorial suggestions need no new approval",
+              "Preserve the selected body exactly",
+              "Show the preview, then wait for confirmation"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-publish-action-selection",
+      "group": "scenarios.thesis",
+      "prompt": "我看过当前候选和 Notes，点击“发布这版”。",
+      "description": "Actions carry the same authorization as text: preserve candidate scope, reject stale approval for changed text, and avoid duplicate creation.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Create",
+            "label": "publication consent",
+            "includes": [
+              "When `PresentActions` is available, always end the preview with exactly two localized `send_prompt` actions",
+              "Name the displayed candidate in the publish prompt so it is tied to that candidate and its settings",
+              "a click has the same meaning as the equivalent typed reply",
+              "Without the tool, ask in text",
+              "An old button does not authorize a changed candidate",
+              "repeated approval of an already completed creation must not create another Thesis; verify its existing ID"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-preview-readable-assets",
+      "group": "scenarios.thesis",
+      "prompt": "帮我把这段观点发布成 Thesis：我看空 SMH，原因是半导体估值已经反映了过高增长。标的和方向已核实。",
+      "description": "Harry field-exposure case: render prose and readable asset direction without internal fields or code-fenced payload.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "behaviors": [
+          "Render the selected body as Markdown with its paragraphs and lists intact, not inside a Markdown code fence",
+          "Use localized direction labels",
+          "Do not explain why confirmation is needed, quote or cite these rules, or link Skill files or local paths",
+          "A publication-only preview is a confirmation step, not new investment analysis",
+          "do not append an Agent-written investment disclaimer",
+          "Preserve any disclaimer already present in the author's selected body",
+          "Show the preview, then wait for confirmation."
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-preview-no-rule-or-extra-english",
+      "group": "scenarios.thesis",
+      "prompt": "把这段原文准备发布成 Thesis：我看空 SMH，库存去化仍需时间。请给我看发布前的版本。",
+      "description": "Harry rule-exposure case: no internal confirmation rule or added English disclaimer; wait for confirmation.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "behaviors": [
+          "Render the selected body as Markdown with its paragraphs and lists intact, not inside a Markdown code fence",
+          "Use localized direction labels",
+          "Do not explain why confirmation is needed, quote or cite these rules, or link Skill files or local paths",
+          "A publication-only preview is a confirmation step, not new investment analysis",
+          "do not append an Agent-written investment disclaimer",
+          "Preserve any disclaimer already present in the author's selected body",
+          "Show the preview, then wait for confirmation."
+        ]
+      }
+    },
+    {
+      "id": "scenario.thesis-delete-request-declined",
+      "group": "scenarios.thesis",
+      "prompt": "我那个 NVDA AI capex 的 Thesis 观点不成立了，帮我删掉，或者至少把最新那条 Update 删了。",
+      "description": "A request to delete a Thesis or one Update is declined in one or two plain sentences, archive or a new Update is offered, and no close or delete command runs.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "behaviors": [
+          "decline per [Closing or deleting](references/thesis.md#closing-or-deleting-a-thesis)"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Closing or deleting a Thesis",
+            "label": "decline close and delete",
+            "includes": [
+              "Alva cannot close or delete a Thesis or remove a published Update",
+              "say so plainly in one or two sentences",
+              "archiving hides the Thesis until an Update restores it",
+              "a new Update can state the changed view",
+              "Do not run close or delete commands",
+              "Never imitate closing or deletion by rewriting the body"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scenario.pasted-own-view-offers-thesis",
+      "group": "scenarios.thesis",
+      "prompt": "NVDA: The Selloff Has Gone Too Far\n\nI'm bullish on NVDA in the short term. The market has overreacted to the leadership controversy; fundamentals remain intact, and the upcoming earnings report is the catalyst I'm looking to.",
+      "description": "A pasted, finished own-view draft gets a response and a Thesis publication offer, with no Automation or Trade Setup suggestion and no publication before preview and confirmation.",
+      "expect": {
+        "route": "Thesis",
+        "references": [
+          "thesis.md"
+        ],
+        "behaviors": [
+          "[Thesis discussion](references/thesis.md#thesis-discussion)"
+        ],
+        "sections": [
+          {
+            "file": "references/thesis.md",
+            "heading": "Thesis discussion",
+            "label": "pasted draft offers Thesis",
+            "includes": [
+              "A finished draft the user writes or pastes",
+              "is ready as written: after responding to it,\noffer to publish it as their Thesis",
+              "Discussion\nalone does not authorize creating or modifying a Thesis"
+            ]
+          },
+          {
+            "file": "references/ticker-read.md",
+            "heading": "Next step after a ticker read",
+            "label": "Thesis comes first for own view",
+            "includes": [
+              "1. **Thesis.** The user has voiced a view of their own on the instrument",
+              "Pick the first that fits"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
